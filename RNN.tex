@@ -1,0 +1,233 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{geometry}
+\geometry{left=2.5cm, right=2.5cm, top=2.5cm, bottom=2.5cm}
+
+\title{Capítulo 1 a 3: Redes Neuronales Recurrentes}
+\author{}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\section*{Capítulo 1. Introducción}
+	
+	\subsection*{1.1. Motivación y contexto histórico}
+	
+	Desde los albores del aprendizaje automático, el procesamiento de datos secuenciales ha representado un desafío fundamental. Los modelos convencionales, tales como las redes neuronales feedforward (FFN) y las máquinas de soporte vectorial (SVM), han demostrado una eficacia notable en tareas de clasificación y regresión estática; sin embargo, carecen de un mecanismo explícito para gestionar información que posea dependencias temporales intrínsecas.
+	
+	Hacia las décadas de 1980 y 1990, surgieron las primeras redes neuronales recurrentes (RNN, por sus siglas en inglés), impulsadas por los trabajos pioneros de Elman y Jordan. Estas arquitecturas se concibieron con el propósito de dotar a los sistemas artificiales de una «memoria dinámica», una capacidad que permite a la red retener información de estados pasados para influir en el procesamiento de entradas futuras.
+	
+	\subsection*{1.2. La naturaleza de los datos secuenciales}
+	
+	A diferencia de los datos tabulares independientes, las secuencias presentan una dimensión temporal o posicional donde el orden de los elementos es crítico. El lenguaje humano es, por definición, una secuencia de símbolos; la interpretación de una palabra depende estrechamente del contexto que la precede. Esta misma lógica se aplica a las series de tiempo financieras, las señales de audio y las secuencias de ADN.
+	
+	Formalmente, el objetivo de un modelo de secuencias es estimar la probabilidad condicional de un elemento dado sus predecesores:
+	
+	\begin{equation}
+		P(x_{1},x_{2},...,x_{T})=\prod_{t=1}^{T}P(x_{t}|x_{1},x_{2},...,x_{t-1})
+	\end{equation}
+	
+	\subsection*{1.3. El paradigma de la recurrencia}
+	
+	La innovación fundamental de las RNN reside en la introducción de ciclos en su grafo de conectividad. Mientras que en una red tradicional la información fluye de manera unidireccional desde la entrada hacia la salida, en una RNN el estado oculto en un tiempo $t$ se convierte en parte de la entrada para el tiempo $t+1$. Este mecanismo permite que la red mantenga una representación interna de la historia de la secuencia. No obstante, como se analizará en los capítulos posteriores, este diseño clásico enfrenta dificultades severas al intentar gestionar dependencias a largo plazo, un fenómeno conocido como el problema del desvanecimiento del gradiente.
+	
+	\subsection*{1.4. Objetivos del libro}
+	
+	Este documento se propone realizar un recorrido técnico y conceptual por la evolución de estas arquitecturas. Partiremos de las RNN básicas y sus fundamentos matemáticos, exploraremos las variantes que revolucionaron el campo (como las celdas LSTM y GRU) y culminaremos en la arquitectura de transformers, que ha redefinido el estado del arte a través del mecanismo de atención, dando origen a los modelos de lenguaje a gran escala que conocemos en la actualidad.
+	
+	\newpage
+	
+	\section*{Capítulo 2. Anatomía de las redes neuronales recurrentes}
+	
+	\subsection*{2.1. La unidad recurrente básica}
+	
+	A diferencia de las arquitecturas de propagación hacia delante, donde cada entrada se procesa de forma independiente, la arquitectura de una red neuronal recurrente (RNN) se define por su capacidad de compartir parámetros a lo largo de diferentes pasos temporales. Esta característica permite que el modelo aplique la misma operación de transformación a cada elemento de una secuencia, manteniendo una continuidad informativa.
+	
+	La estructura fundamental de una RNN puede visualizarse de dos maneras: como una representación compacta con un ciclo de retroalimentación o como una red «desplegada» en el tiempo. El despliegue facilita la comprensión de cómo la información fluye desde el pasado hacia el presente.
+	
+	\subsection*{2.2. Componentes y flujo de información}
+	
+	En cada paso temporal $t$, la red recibe una entrada $x_{t}$ y produce un estado oculto $h_{t}$. Este estado oculto es el componente crítico de la arquitectura, pues actúa como una variable de memoria que resume la información relevante observada hasta ese momento.
+	
+	\subsubsection*{2.2.1. Ecuaciones de estado}
+	
+	El funcionamiento de una RNN clásica se rige por dos ecuaciones principales. Primero, el cálculo del estado oculto actual, que combina la entrada presente con el estado oculto del paso anterior:
+	
+	\begin{equation}
+		h_{t}=\phi(W_{xh}x_{t}+W_{hh}h_{t-1}+b_{h})
+	\end{equation}
+	
+	Donde:
+	\begin{itemize}
+		\item $x_{t}$ es el vector de entrada en el tiempo $t$.
+		\item $h_{t-1}$ es el estado oculto del paso anterior.
+		\item $W_{xh}$ y $W_{hh}$ son las matrices de pesos para la entrada y la recurrencia, respectivamente.
+		\item $b_{h}$ es el vector de sesgo (bias).
+		\item $\phi$ representa una función de activación no lineal, comúnmente la tangente hiperbólica (tanh) o la unidad lineal rectificada (ReLU).
+	\end{itemize}
+	
+	En segundo lugar, si la tarea requiere una predicción en cada paso temporal, se calcula la salida $y_{t}$:
+	
+	\begin{equation}
+		y_{t}=\sigma(W_{hy}h_{t}+b_{y})
+	\end{equation}
+	aquí $\sigma$ es una función de activación de capa de salida (softmax, sigmoide, etc).
+	
+	\subsection*{2.3. El concepto de compartir pesos}
+	
+	Una de las propiedades más potentes de las RNN es que las matrices de pesos ($W_{xh}$, $W_{hh}$ y $W_{hy}$) son idénticas en todos los pasos temporales. Esta compartición de parámetros no solo reduce drásticamente el número de variables que el modelo debe aprender, sino que también permite que la red generalice patrones a través de distintas posiciones dentro de la secuencia.
+	
+	En términos computacionales, esto significa que la red aplica la misma regla de transición de estado en cada punto del tiempo.
+	
+	\subsection*{2.4. Configuraciones de la arquitectura}
+	
+	Dependiendo de la naturaleza del problema, las RNN pueden configurarse de diversas formas:
+	\begin{enumerate}
+		\item \textbf{Uno a muchos:} Una única entrada genera una secuencia de salidas (ej. generación de leyendas para imágenes).
+		\item \textbf{ Muchos a uno:} Una secuencia de entradas produce una única salida final (ej. análisis de sentimiento).
+		\item \textbf{ Muchos a muchos:} Una secuencia de entrada se transforma en una secuencia de salida, ya sea de forma síncrona o mediante un esquema de codificador-decodificador (ej. traducción automática).
+	\end{enumerate}
+	
+	\newpage
+	
+	\section*{Capítulo 3. Propagación y entrenamiento: Forward y BPTT}
+	
+	\subsection*{3.1. Introducción}
+	
+	Las redes neuronales recurrentes (RNN, por sus siglas en inglés) representan una clase de modelos computacionales diseñados para procesar información secuencial. A diferencia de las redes neuronales tradicionales, donde cada muestra se procesa de manera independiente, las RNN mantienen un estado interno que evoluciona a lo largo del tiempo, permitiendo capturar dependencias temporales en los datos.
+	
+	El entrenamiento de estas redes requiere dos procesos fundamentales: la propagación hacia adelante (forward pass), que transforma la secuencia de entrada en predicciones, y la retropropagación a través del tiempo (Backpropagation Through Time, BPTT), que calcula los gradientes necesarios para ajustar los parámetros del modelo. Comprender ambos mecanismos es esencial para implementar y optimizar correctamente este tipo de arquitecturas.
+	
+	\subsection*{3.2. Propagación hacia adelante}
+	
+	La propagación hacia adelante constituye el mecanismo mediante el cual una secuencia de datos de entrada se transforma en una sucesión de estados ocultos y, posteriormente, en predicciones de salida. Este proceso es inherentemente secuencial: para calcular el estado oculto en el instante $t$, denotado como $h_{t}$, el sistema debe haber procesado previamente toda la historia de la secuencia desde el paso inicial hasta $t-1$.
+	
+	Matemáticamente, la actualización del estado oculto en cada paso de tiempo se define mediante la siguiente ecuación de recurrencia:
+	
+	\begin{equation}
+		h_{t}=\phi(W_{xh}x_{t}+W_{hh}h_{t-1}+b_{h})
+	\end{equation}
+	
+	Donde $x_{t} \in \mathbb{R}^{d}$ es el vector de entrada, $h_{t} \in \mathbb{R}^{n}$ es el vector de estado oculto, $W_{xh}$ y $W_{hh}$ son las matrices de pesos para la entrada y la recurrencia respectivamente, $b_{h}$ es el vector de sesgo y $\phi$ representa una función de activación no lineal, comúnmente la tangente hiperbólica (tanh) o la unidad lineal rectificada (ReLU). Los parámetros se comparten a través de todos los pasos de tiempo, lo que permite a la red generalizar patrones independientemente de su posición en la secuencia.
+	
+	\subsubsection*{3.2.1. Ejemplo numérico}
+	
+	Para ilustrar el mecanismo, se presenta un caso con vectores de dimensión 2 en una secuencia de $T=2$ pasos temporales, asumiendo una función de activación tanh.
+	
+	Los parámetros compartidos se definen como:
+	\begin{equation}
+		W_{hh} = \begin{pmatrix} 0.5 & 0.1 \\ 0.2 & 0.4 \end{pmatrix}, \quad W_{xh} = \begin{pmatrix} 0.8 & 0.3 \\ 0.1 & 0.7 \end{pmatrix}, \quad b_{h} = \begin{pmatrix} 0.1 \\ 0.1 \end{pmatrix}
+	\end{equation}
+	
+	En el paso $t=1$ con $h_{0}=0$:
+	\begin{equation}
+		z_{1}=W_{xh}x_{1}+b_{h}=\begin{pmatrix} 2.0 \\ 1.0 \end{pmatrix}, \quad h_{1}=\tanh(z_{1})\approx\begin{pmatrix} 0.964 \\ 0.762 \end{pmatrix}
+	\end{equation}
+	
+	En el paso $t=2$ utilizando $h_{1}$:
+	\begin{equation}
+		z_{2}=W_{hh}h_{1}+W_{xh}x_{2}+b_{h}\approx\begin{pmatrix} 1.608 \\ 1.048 \end{pmatrix}, \quad h_{2}=\tanh(z_{2})\approx\begin{pmatrix} 0.923 \\ 0.781 \end{pmatrix}
+	\end{equation}
+	
+	El término recurrente $W_{hh}h_{1}$ evidencia el mecanismo de memoria: el procesamiento en $t=2$ está modulado directamente por la información codificada en $t=1$.
+	
+	\subsection*{3.3. Retropropagación}
+	
+	El entrenamiento de una RNN introduce una complejidad significativa respecto a las redes estáticas: los parámetros compartidos influyen no solo en la salida del paso actual, sino en todos los estados ocultos futuros de la secuencia. Para optimizar estos pesos, se emplea el algoritmo de retropropagación a través del tiempo (BPTT).
+	
+	\subsubsection*{3.3.1. Despliegue temporal y función de pérdida}
+	
+	El algoritmo BPTT opera desplegando la red en el tiempo, tratando la secuencia como una red neuronal profunda donde cada capa corresponde a un paso temporal distinto. La función de pérdida total $L$ se define como la suma acumulada de las pérdidas individuales $L_{t}$ en cada instante:
+	
+	\begin{equation}
+		L=\sum_{t=1}^{T}L_{t}(y_{t},\hat{y}_{t})
+	\end{equation}
+	donde $y_{t}$ es la etiqueta verdadera y $\hat{y}_{t}$ es la predicción de la red en el paso $t$.
+	
+	\subsubsection*{3.3.2. Cálculo del gradiente y BPTT}
+	
+	Para actualizar los pesos compartidos $W$, es necesario calcular el gradiente de la pérdida total respecto a dichos parámetros. Dado que un peso en el tiempo $k$ afecta a la pérdida en todos los tiempos $t \geq k$, el cálculo requiere aplicar la regla de la cadena a lo largo de toda la trayectoria temporal. La pérdida total se define como la suma de las pérdidas locales, $L=\sum_{t=1}^{T}L_{t}$, lo que implica que el gradiente total con respecto a una matriz de pesos (por ejemplo, $W_{hh}$) es:
+	
+	\begin{equation}
+		\frac{\partial L}{\partial W_{hh}}=\sum_{t=1}^{T}\sum_{k=1}^{t}\frac{\partial L_{t}}{\partial h_{t}}\left(\prod_{j=k+1}^{t}\frac{\partial h_{j}}{\partial h_{j-1}}\right)\frac{\partial h_{k}}{\partial W_{hh}}
+	\end{equation}
+	
+	Para implementar este cálculo de manera eficiente, se utiliza el algoritmo de Backpropagation Through Time (BPTT), definiendo la derivada de la pérdida respecto al estado oculto $h_{t}$ de forma recursiva. Esta derivada acumula tanto el error inmediato del paso $t$ como el error propagado desde los estados futuros:
+	
+	\begin{equation}
+		\frac{\partial L}{\partial h_{t}}=\frac{\partial L_{t}}{\partial h_{t}}+\left(\frac{\partial h_{t+1}}{\partial h_{t}}\right)^{T}\frac{\partial L}{\partial h_{t+1}}
+	\end{equation}
+	
+	El término $\frac{\partial h_{t+1}}{\partial h_{t}}$ representa la matriz Jacobiana de la transición de estado. En una RNN estándar, donde el estado se define como $h_{t+1}=\phi(W_{hh}h_{t}+W_{xh}x_{t+1}+b_{h})$, la Jacobiana se expande como:
+	
+	\begin{equation}
+		\frac{\partial h_{t+1}}{\partial h_{t}}=\text{diag}(\phi'(a_{t+1}))W_{hh}
+	\end{equation}
+	donde $a_{t+1}$ representa el vector de pre-activación. Es importante notar que el producto acumulado de estas Jacobianas es el responsable directo del problema del desvanecimiento o explosión del gradiente; si los autovalores de $W_{hh}$ son significativamente menores a 1, el gradiente tiende a cero rápidamente a medida que retrocedemos en el tiempo.
+	
+	Finalmente, el gradiente acumulado para la actualización de los pesos se obtiene mediante:
+	
+	\begin{equation}
+		\frac{\partial L}{\partial W_{hh}}=\sum_{t=1}^{T}\left[\text{diag}(\phi'(a_{t}))\frac{\partial L}{\partial h_{t}}\right]h_{t-1}^{\top}
+	\end{equation}
+	
+	\subsubsection*{3.3.3. Problemas de estabilidad}
+	
+	Esta estructura multiplicativa a lo largo de $T$ pasos tiene implicaciones críticas para la estabilidad del entrenamiento. Si los valores propios de $W_{hh}$ son menores que 1, los gradientes pueden desvanecerse exponencialmente (\textit{vanishing gradient problem}), impidiendo que la red aprenda dependencias de largo plazo. Por el contrario, si son mayores que 1, los gradientes pueden explotar (\textit{exploding gradient problem}), causando inestabilidad numérica.
+	
+	\subsubsection*{3.3.4. Ejemplo simplificado de BPTT}
+	
+	Consideremos una RNN con un solo nodo en la capa oculta y la capa de salida ($n_{h}=1$, $n_{y}=1$), con función de activación tanh y pérdida de error cuadrático medio $L_{t}=\frac{1}{2}(y_{t}-\hat{y}_{t})^{2}$.
+	
+	\subsection*{3.4. Análisis Práctico: Retropropagación a través del Tiempo (BPTT)}
+	
+	\subsubsection*{3.4.1. Configuración del Ejemplo ($n_{h}=1$)}
+	
+	Consideremos una RNN con un solo nodo en la capa oculta ($h_{t}$) y un solo nodo en la capa de salida ($\hat{y}_{t}$). Para una secuencia de entrada $x=[1, 2]$ y sus respectivos objetivos $y=[0.9, 0.95]$, definimos los parámetros iniciales y el estado de reposo como:
+	\begin{itemize}
+		\item \textbf{Pesos:} $W_{xh}=0.4$, $W_{hh}=0.5$, $W_{hy}=0.6$.
+		\item \textbf{Estado inicial:} $h_{0}=0$.
+		\item \textbf{Funciones:} Activación tanh en la capa oculta y salida lineal.
+	\end{itemize}
+	
+	\subsubsection*{3.4.2. Paso 1: Propagación hacia adelante (Forward Pass)}
+	
+	Calculamos los estados ocultos y las predicciones para cada instante de tiempo $t$:
+	\begin{enumerate}
+		\item \textbf{Instante $t=1$:}
+		\begin{align*}
+			h_{1} &= \tanh(W_{xh} \cdot x_{1} + W_{hh} \cdot h_{0}) = \tanh(0.4 \cdot 1 + 0.5 \cdot 0) \approx 0.3799 \\
+			\hat{y}_{1} &= W_{hy} \cdot h_{1} = 0.6 \cdot 0.3799 \approx 0.2279
+		\end{align*}
+		
+		\item \textbf{Instante $t=2$:}
+		\begin{align*}
+			h_{2} &= \tanh(W_{xh} \cdot x_{2} + W_{hh} \cdot h_{1}) = \tanh(0.4 \cdot 2 + 0.5 \cdot 0.3799) \approx 0.7571 \\
+			\hat{y}_{2} &= W_{hy} \cdot h_{2} = 0.6 \cdot 0.7571 \approx 0.4542
+		\end{align*}
+	\end{enumerate}
+	
+	La pérdida total calculada (MSE) para la trayectoria es $L = \sum L_{t} \approx 0.2026$.
+	
+	\subsubsection*{3.4.3. Paso 2: Retropropagación (Backward Pass)}
+	
+	Para actualizar los pesos compartidos, calculamos el gradiente de la pérdida total. El flujo de cálculo para $W_{hh}$ ilustra la esencia del BPTT:
+	
+	\begin{equation}
+		\frac{\partial L_{2}}{\partial W_{hh}}=\frac{\partial L_{2}}{\partial \hat{y}_{2}}\frac{\partial \hat{y}_{2}}{\partial h_{2}} \cdot \frac{\partial h_{2}}{\partial W_{hh}}+\frac{\partial L_{2}}{\partial \hat{y}_{2}}\frac{\partial \hat{y}_{2}}{\partial h_{2}}\frac{\partial h_{2}}{\partial h_{1}}\frac{\partial h_{1}}{\partial W_{hh}}
+	\end{equation}
+	
+	Utilizando la derivada de la función de activación $\frac{d}{da}\tanh(a)=1-\tanh^{2}(a)$, obtenemos los gradientes acumulados para la secuencia completa:
+	
+	\begin{align}
+		\frac{\partial L}{\partial W_{hy}}&=\sum_{t=1}^{2}\frac{\partial L_{t}}{\partial \hat{y}_{t}}\frac{\partial \hat{y}_{t}}{\partial W_{hy}}\approx-0.5360 \\
+		\frac{\partial L}{\partial W_{hh}}&=\sum_{t=1}^{2}\frac{\partial L_{t}}{\partial h_{t}}\frac{\partial h_{t}}{\partial W_{hh}}\approx-0.0345
+	\end{align}
+	
+\end{document}

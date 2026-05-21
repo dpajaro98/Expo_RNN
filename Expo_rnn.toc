@@ -1,0 +1,5 @@
+\babel@toc {spanish}{}\relax 
+\beamer@sectionintoc {1}{Teoría: La Anatomía del Flujo}{2}{0}{1}
+\beamer@sectionintoc {2}{Variantes de Arquitectura}{4}{0}{2}
+\beamer@sectionintoc {3}{Ejemplo Numérico Paso a Paso}{5}{0}{3}
+\beamer@sectionintoc {4}{Conclusión}{11}{0}{4}

@@ -1,0 +1,410 @@
+\documentclass[10pt]{beamer}
+
+% --- Configuración de Tema y Estética ---
+\usetheme{Madrid}
+\usecolortheme{whale}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage{amsmath, amssymb, amsfonts, bm}
+\usepackage[style=mexican]{csquotes}
+
+% --- Paquetes para Gráficos Nativos (TikZ) ---
+\usepackage{tikz}
+% CORRECCIÓN: Se añaden las librerías para las llaves (brace) y decoraciones
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, calc, fit, decorations, decorations.pathreplacing}
+
+% Configuración de estilos para los diagramas
+\tikzset{
+	node distance=1.2cm,
+	every node/.style={font=\footnotesize},
+	input/.style={circle, draw=blue!60, fill=blue!5, thick, minimum size=8mm},
+	hidden/.style={rectangle, draw=green!60, fill=green!5, thick, minimum size=8mm},
+	output/.style={circle, draw=red!60, fill=red!5, thick, minimum size=8mm},
+	operation/.style={circle, draw=gray!60, fill=gray!10, inner sep=1pt, minimum size=5mm},
+	weight/.style={font=\scriptsize\itshape, color=purple!80!black},
+	arrow/.style={-Stealth, thick},
+	value/.style={font=\tiny, color=orange!80!black, midway}
+}
+% Configuración de estilos para los diagramas
+\tikzset{
+	node distance=1.2cm,
+	every node/.style={font=\footnotesize},
+	input/.style={circle, draw=blue!60, fill=blue!5, thick, minimum size=8mm},
+	hidden/.style={rectangle, draw=green!60, fill=green!5, thick, minimum size=8mm},
+	output/.style={circle, draw=red!60, fill=red!5, thick, minimum size=8mm},
+	operation/.style={circle, draw=gray!60, fill=gray!10, inner sep=1pt, minimum size=5mm},
+	weight/.style={font=\scriptsize\itshape, color=purple!80!black},
+	arrow/.style={-Stealth, thick},
+	backarrow/.style={Stealth-, dashed, thick, color=orange!80!black}, % <--- ESTA ES LA LÍNEA QUE FALTA
+	value/.style={font=\tiny, color=orange!80!black, midway}
+}
+
+% --- Metadatos ---
+\title[RNN: Teoría y Práctica Detallada]{Redes Neuronales Recurrentes (RNN)}
+
+\author{Darien R Pajaro M}
+\date{\today}
+
+\begin{document}
+	
+	% 1. Portada
+	\begin{frame}
+		\titlepage
+	\end{frame}
+	
+	% --- SECCIÓN 1: TEORÍA Y PARÁMETROS ---
+	\section{Teoría: La Anatomía del Flujo}
+	
+	\begin{frame}{¿Qué es la Recurrencia?}
+		A diferencia de las FFN (\textit{Feedforward}), donde cada dato es independiente, las RNN están diseñadas para datos secuenciales.
+		\vspace{0.3cm}
+		\begin{columns}
+			\column{0.5\textwidth}
+			\textbf{Concepto Clave:}
+			\begin{itemize}
+				\item Poseen un \textbf{Estado Oculto} ($h_t$).
+				\item El estado $h_t$ es la "memoria" de la red.
+				\item Recibe información del presente ($x_t$) y del pasado ($h_{t-1}$).
+			\end{itemize}
+			\column{0.5\textwidth}
+			\centering
+			\begin{tikzpicture}
+				\node[input] (x) {$x_t$};
+				\node[hidden, above=of x] (h) {$h_t$};
+				\node[output, above=of h] (y) {$y_t$};
+				\draw[arrow] (x) -- (h);
+				\draw[arrow] (h) -- (y);
+				% Loop de recurrencia
+				\draw[arrow] (h.east) .. controls +(right:1cm) and +(right:1cm) .. (h.south east) 
+				node[midway, right] {Recurrencia};
+			\end{tikzpicture}
+		\end{columns}
+	\end{frame}
+	
+	\begin{frame}{Interpretación de las Matrices de Pesos (W)}
+		Para que la red \enquote{aprenda}, utilizamos tres matrices principales:
+		\begin{center}
+			\begin{tikzpicture}[node distance=1.5cm]
+				\node[input] (xt) {$x_t$};
+				\node[operation, above=of xt] (sum) {$\sum$};
+				\node[hidden, above=0.8cm of sum] (ht) {$h_t$};
+				\node[left=1.5cm of sum] (ht_prev) {$h_{t-1}$};
+				
+				\draw[arrow] (xt) -- node[right, weight] {$W_{xh}$} (sum);
+				\draw[arrow] (ht_prev) -- node[above, weight] {$W_{hh}$} (sum);
+				\draw[arrow] (sum) -- node[right] {$\tanh$} (ht);
+			\end{tikzpicture}
+		\end{center}
+		\begin{itemize}
+			\item $\bm{W_{xh}}$: \textbf{Filtro de Entrada.} Procesa el dato actual.
+			\item $\bm{W_{hh}}$: \textbf{Mecanismo de Memoria.} Controla qué parte del pasado sobrevive.
+			\item $\bm{W_{hy}}$: \textbf{Generador de Salida.} (No mostrado en este gráfico).
+		\end{itemize}
+	\end{frame}
+	
+	% --- SECCIÓN 2: ARQUITECTURAS ---
+	\section{Variantes de Arquitectura}
+	
+	\begin{frame}{Tipos de RNN: Relación Entrada/Salida}
+		Dependiendo del problema, la estructura de la red cambia:
+		\vspace{0.4cm}
+		\begin{columns}
+			\column{0.33\textwidth}
+			\centering \textbf{Uno a Muchos}\\
+			\begin{tikzpicture}[scale=0.6]
+				\node[input] (x) {$x$};
+				\node[hidden, above=0.4cm of x] (h1) {$h_1$};
+				\node[hidden, right=0.4cm of h1] (h2) {$h_2$};
+				\node[output, above=0.4cm of h1] (y1) {$y_1$};
+				\node[output, above=0.4cm of h2] (y2) {$y_2$};
+				\draw[arrow] (x) -- (h1); \draw[arrow] (h1) -- (h2);
+				\draw[arrow] (h1) -- (y1); \draw[arrow] (h2) -- (y2);
+			\end{tikzpicture}\\
+			\textit{\tiny Descripción de imágenes.}
+			
+			\column{0.33\textwidth}
+			\centering \textbf{Muchos a Uno}\\
+			\begin{tikzpicture}[scale=0.6]
+				\node[input] (x1) {$x_1$}; \node[input, right=0.4cm of x1] (x2) {$x_2$};
+				\node[hidden, above=0.4cm of x1] (h1) {$h_1$}; \node[hidden, right=0.4cm of h1] (h2) {$h_2$};
+				\node[output, above=0.4cm of h2] (y) {$y$};
+				\draw[arrow] (x1) -- (h1); \draw[arrow] (x2) -- (h2);
+				\draw[arrow] (h1) -- (h2); \draw[arrow] (h2) -- (y);
+			\end{tikzpicture}\\
+			\textit{\tiny Análisis de sentimiento.}
+			
+			\column{0.33\textwidth}
+			\centering \textbf{Muchos a Muchos}\\
+			\begin{tikzpicture}[scale=0.6]
+				\node[input] (x1) {$x_1$}; \node[input, right=0.4cm of x1] (x2) {$x_2$};
+				\node[hidden, above=0.4cm of x1] (h1) {$h_1$}; \node[hidden, right=0.4cm of h1] (h2) {$h_2$};
+				\node[output, above=0.4cm of h1] (y1) {$y_1$}; \node[output, above=0.4cm of h2] (y2) {$y_2$};
+				\draw[arrow] (x1) -- (h1); \draw[arrow] (x2) -- (h2);
+				\draw[arrow] (h1) -- (h2); \draw[arrow] (h1) -- (y1); \draw[arrow] (h2) -- (y2);
+			\end{tikzpicture}\\
+			\textit{\tiny Traducción automática.}
+		\end{columns}
+	\end{frame}
+	
+	% --- SECCIÓN 3: EJEMPLO NUMÉRICO ---
+	\section{Ejemplo Numérico Paso a Paso}
+	
+	\begin{frame}{Configuración del Ejemplo}
+		Supongamos una red simple de una neurona para predecir el siguiente valor:
+		\begin{columns}
+			\column{0.5\textwidth}
+			\begin{block}{Pesos Iniciales}
+				\begin{itemize}
+					\item $W_{xh} = 0.4$
+					\item $W_{hh} = 0.5$
+					\item $W_{hy} = 0.6$
+					\item $b_h = 0, h_0 = 0$
+				\end{itemize}
+			\end{block}
+			\column{0.5\textwidth}
+			\begin{block}{Entradas y Objetivos}
+				\begin{itemize}
+					\item $x_1 = 1.0, x_2 = 2.0$
+					\item $y_1 = 0.9, y_2 = 0.95$
+				\end{itemize}
+			\end{block}
+		\end{columns}
+		\centering
+		\vspace{0.4cm}
+		\textit{Ecuación: $h_t = \tanh(W_{xh}x_t + W_{hh}h_{t-1})$}
+	\end{frame}
+	
+	\begin{frame}{Paso $t=1$: Primer contacto con el dato}
+		\begin{center}
+			\begin{tikzpicture}
+				\node[input] (x1) {$x_1 = 1.0$};
+				\node[operation, above=of x1] (sum) {$\sum$};
+				\node[hidden, above=of sum] (h1) {$h_1$};
+				\node[left=1.5cm of sum] (h0) {$h_0 = 0$};
+				\node[output, above=of h1] (y1) {$\hat{y}_1$};
+				
+				\draw[arrow] (x1) -- node[right, weight] {$\times 0.4$} (sum);
+				\draw[arrow] (h0) -- node[above, weight] {$\times 0.5$} (sum);
+				\draw[arrow] (sum) -- (h1);
+				\draw[arrow] (h1) -- node[right, weight] {$\times 0.6$} (y1);
+			\end{tikzpicture}
+		\end{center}
+		
+	\end{frame}
+	\begin{frame}
+		\textbf{Cálculos en t=1:}
+		\begin{enumerate}
+			\item Suma: $(0.4 \times 1.0) + (0.5 \times 0) = \mathbf{0.4}$
+			\item Activación: $h_1 = \tanh(0.4) \approx \mathbf{0.3799}$
+			\item Salida: $\hat{y}_1 = 0.6 \times 0.3799 \approx \mathbf{0.2279}$
+		\end{enumerate}
+	\end{frame}
+	
+	\begin{frame}{Paso $t=2$: Activando la Memoria}
+		Ahora el estado $h_1 \approx 0.3799$ viaja al siguiente paso temporal:
+		\begin{center}
+			\begin{tikzpicture}
+				\node[input] (x2) {$x_2 = 2.0$};
+				\node[operation, above=of x2] (sum) {$\sum$};
+				\node[hidden, above=of sum] (h2) {$h_2$};
+				\node[left=1.5cm of sum, draw, dashed] (h1) {$h_1 = 0.3799$};
+				\node[output, above=of h2] (y2) {$\hat{y}_2$};
+				
+				\draw[arrow] (x2) -- node[right, weight] {$\times 0.4$} (sum);
+				\draw[arrow] (h1) -- node[above, weight] {$\times 0.5$} (sum);
+				\draw[arrow] (sum) -- (h2);
+				\draw[arrow] (h2) -- node[right, weight] {$\times 0.6$} (y2);
+			\end{tikzpicture}
+		\end{center}
+		
+	\end{frame}
+	\begin{frame}
+		\textbf{Cálculos para t=2:}
+		\begin{enumerate}
+			\item Suma: $(0.4 \times 2.0) + (0.5 \times 0.3799) = 0.8 + 0.1899 = \mathbf{0.9899}$
+			\item Activación: $h_2 = \tanh(0.9899) \approx \mathbf{0.7571}$
+			\item Salida: $\hat{y}_2 = 0.6 \times 0.7571 \approx \mathbf{0.4542}$
+		\end{enumerate}
+	\end{frame}
+	
+	\begin{frame}{Interpretación de Resultados}
+		\begin{block}{Análisis del Error}
+			\begin{itemize}
+				\item En $t=1$: Predicción $\mathbf{0.22}$ vs Objetivo $\mathbf{0.90}$ (Error alto).
+				\item En $t=2$: Predicción $\mathbf{0.45}$ vs Objetivo $\mathbf{0.95}$ (Sigue alto, pero subiendo).
+			\end{itemize}
+		\end{block}
+		\vspace{0.3cm}
+		\textbf{¿Por qué subió $\hat{y}_2$?}
+		\begin{itemize}
+			\item Por la entrada $x_2=2.0$ que es mayor.
+			\item \textbf{Y fundamentalmente}, porque $h_1$ aportó un \enquote{impulso<} residual de $\mathbf{0.1899}$ al estado actual. Esto es la memoria en acción.
+		\end{itemize}
+	\end{frame}
+	
+	\section{Conclusión}
+	
+	\begin{frame}{Conclusión Visual del Aprendizaje}
+		Sin la flecha horizontal ($W_{hh}$), la red olvidaría instantáneamente.
+		\begin{center}
+			\begin{tikzpicture}
+				\node[input] (x1) {$x_1$}; \node[input, right=1.5cm of x1] (x2) {$x_2$};
+				\node[hidden, above=of x1] (h1) {$h_1$}; \node[hidden, right=1.5cm of h1] (h2) {$h_2$};
+				\draw[arrow] (x1) -- (h1); \draw[arrow] (x2) -- (h2);
+				\draw[arrow, red, ultra thick] (h1) -- node[above] {$W_{hh}$} (h2);
+				
+				\node[below=0.2cm of x1] {\tiny Tiempo 1};
+				\node[below=0.2cm of x2] {\tiny Tiempo 2};
+				
+				\draw [decorate,decoration={brace,amplitude=5pt,mirror}]
+				($(x1.south west)+(-0.2,-0.5)$) -- ($(x2.south east)+(0.2,-0.5)$)
+				node [black,midway,below=0.2cm] {Secuencia Temporal};
+			\end{tikzpicture}
+		\end{center}
+		\begin{itemize}
+			\item $W_{xh}$ captura el \textbf{presente}.
+			\item $W_{hh}$ captura el \textbf{contexto}.
+			\item El entrenamiento ajustará estos valores para que las predicciones se acerquen a los objetivos reales.
+		\end{itemize}
+	\end{frame}
+	% --- EXPLICACIÓN DETALLADA DE LA FÓRMULA ---
+	
+	\begin{frame}{Anatomía de la Ecuación de Estado}
+		La actualización del estado oculto es el corazón de la recurrencia. Analicemos cada componente de la fórmula fundamental:
+		
+		\begin{equation*}
+			h_{t} = \phi(W_{xh}x_{t} + W_{hh}h_{t-1} + b_{h})
+		\end{equation*}
+		
+		\begin{itemize}
+			\item \textbf{$\bm{h_{t}}$ (Estado Oculto):} Es la "memoria" actual de la red. Codifica la información relevante de la entrada presente y de toda la historia pasada de la secuencia.
+			\item \textbf{$\bm{W_{xh}x_{t}}$ (Aporte del Presente):} Procesa la entrada actual $x_t$. La matriz $W_{xh}$ determina qué características del dato actual son importantes.
+			\item \textbf{$\bm{W_{hh}h_{t-1}}$ (Aporte del Pasado):} Aquí reside la recurrencia. El estado anterior $h_{t-1}$ se proyecta a través de $W_{hh}$ para mantener la continuidad temporal.
+			\item \textbf{$\bm{b_{h}}$ (Sesgo/Bias):} Un vector que permite desplazar la activación, ayudando a la red a aprender patrones incluso cuando las entradas son nulas.
+			\item \textbf{$\bm{\phi}$ (Función de Activación):} Generalmente $\tanh$ o $ReLU$. Introduce no linealidad, permitiendo que la red aprenda relaciones complejas en los datos secuenciales.
+		\end{itemize}
+	\end{frame}
+	
+	% --- DIAGRAMA DE LA ECUACIÓN DE ESTADO (CORREGIDO) ---
+	
+	\begin{frame}{Representación Visual de la Ecuación de Estado}
+		La actualización del estado oculto puede entenderse como una suma ponderada de tres fuentes de información procesadas por una no linealidad:
+		
+		\vspace{0.8cm}
+		\centering
+		\begin{tikzpicture}[node distance=2.5cm, auto]
+			% Nodos de entrada
+			\node[input] (xt) {$x_t$};
+			\node[hidden, left=1.5cm of xt] (ht_prev) {$h_{t-1}$};
+			\node[operation, right=3cm of xt, minimum size=1.2cm] (sum) {$\sum, \phi$};
+			\node[operation, above=1.5cm of sum, minimum size=0.8cm, fill=yellow!10] (bias) {$b_h$};
+			
+			% Nodo de salida
+			\node[hidden, right=2cm of sum] (ht) {$h_t$};
+			
+			% Conexiones con pesos
+			% CORRECCIÓN: Curvamos la flecha (bend left) para que pase por encima de xt
+			\draw[arrow] (ht_prev) to[bend left=35] node[above, weight] {$W_{hh}$} node[value, below, yshift=-0.1cm] {(Memoria)} (sum);
+			
+			% Conexión recta normal para xt
+			\draw[arrow] (xt) -- node[above, weight] {$W_{xh}$} node[value, below] {(Entrada)} (sum);
+			\draw[arrow] (bias) -- (sum);
+			
+			% Salida del estado
+			\draw[arrow] (sum) -- (ht);
+			
+			% Etiquetas explicativas (Braces)
+			\draw [decorate,decoration={brace,amplitude=10pt,mirror}]
+			($(ht_prev.south west)+(0,-0.5)$) -- ($(xt.south east)+(0,-0.5)$)
+			node [black,midway,below=0.4cm] {\footnotesize Información del Pasado + Presente};
+			
+		\end{tikzpicture}
+		
+
+	\end{frame}
+	
+	% --- EXPANSIÓN DE LA REGLA DE LA CADENA ---
+	
+	\begin{frame}{BPTT: Expansión de la Regla de la Cadena}
+		Para actualizar los pesos recurrentes ($W_{hh}$), no podemos usar una derivada simple porque $W_{hh}$ afecta a $h_t$ directamente, pero también indirectamente a través de todos los estados anteriores.
+		
+		\textbf{Derivada de la pérdida en el tiempo $t$ respecto a $W_{hh}$:}
+		
+		Aplicando la regla de la cadena multivariable, la expansión se ve así:
+		\[ \frac{\partial L_t}{\partial W_{hh}} = \sum_{k=1}^{t} \underbrace{\frac{\partial L_t}{\partial h_t} \cdot \frac{\partial h_t}{\partial h_k}}_{\text{Propagación del error}} \cdot \underbrace{\frac{\partial h_k}{\partial W_{hh}}}_{\text{Influencia local}} \]
+		
+		Donde el término de propagación se expande como un producto de Jacobianas:
+		\[ \frac{\partial h_t}{\partial h_k} = \frac{\partial h_t}{\partial h_{t-1}} \cdot \frac{\partial h_{t-1}}{\partial h_{t-2}} \cdots \frac{\partial h_{k+1}}{\partial h_k} = \prod_{j=k+1}^{t} \frac{\partial h_j}{\partial h_{j-1}} \]
+		
+		\begin{alertblock}{El Problema de la Estabilidad}
+			Al expandir este producto, si las derivadas parciales $\frac{\partial h_j}{\partial h_{j-1}}$ son muy pequeñas o muy grandes, el gradiente final se desvanece o explota exponencialmente a medida que la secuencia aumenta.
+		\end{alertblock}
+	\end{frame}
+	
+	
+	% --- EJEMPLO DE EXPANSIÓN PARA T=2 ---
+	
+	\begin{frame}{Visualización de la Cadena (Caso $T=2$)}
+		Si calculamos el gradiente de la pérdida en el segundo paso ($L_2$) respecto a la memoria ($W_{hh}$), la regla de la cadena se despliega en dos rutas:
+		
+		\vspace{0.4cm}
+		\begin{equation*}
+			\frac{\partial L_2}{\partial W_{hh}} = \underbrace{\frac{\partial L_2}{\partial \hat{y}_2} \frac{\partial \hat{y}_2}{\partial h_2} \frac{\partial h_2}{\partial W_{hh}}}_{\text{Ruta Directa (Tiempo 2)}} + \underbrace{\frac{\partial L_2}{\partial \hat{y}_2} \frac{\partial \hat{y}_2}{\partial h_2} \left( \frac{\partial h_2}{\partial h_1} \right) \frac{\partial h_1}{\partial W_{hh}}}_{\text{Ruta Indirecta (Flujo hacia el Tiempo 1)}}
+		\end{equation*}
+		\vspace{0.4cm}
+		
+		\begin{itemize}
+			\item \textbf{Ruta Directa:} Evalúa cómo cambió el error por el uso de $W_{hh}$ en el paso actual.
+			\item \textbf{Ruta Indirecta:} Evalúa cómo cambió el error porque $W_{hh}$ afectó a $h_1$, y ese $h_1$ a su vez modificó a $h_2$.
+			\item \textbf{Gradiente Total:} Es la suma de estas influencias a lo largo de toda la historia de la secuencia.
+		\end{itemize}
+	\end{frame}
+	% --- DIAPOSITIVA: APLICACIÓN COMPLETA BPTT Y DIAGRAMA ---
+	
+	\begin{frame}{Aplicación Numérica: Retropropagación Completa (BPTT)}
+		Para actualizar la matriz de memoria $W_{hh}$, el error debe retroceder en el tiempo. Evaluamos la secuencia completa para $T=2$:
+		
+		\vspace{0.2cm}
+		\centering
+		\begin{tikzpicture}[node distance=1.5cm, auto, scale=0.85, transform shape]
+			% Forward pass nodes (opacos para dar énfasis al backward pass)
+			\node[input, opacity=0.4] (x1) {$x_1$};
+			\node[hidden, above=of x1, opacity=0.4] (h1) {$h_1$};
+			\node[output, above=of h1, opacity=0.4] (y1) {$\hat{y}_1$};
+			
+			\node[input, right=2.5cm of x1, opacity=0.4] (x2) {$x_2$};
+			\node[hidden, above=of x2, opacity=0.4] (h2) {$h_2$};
+			\node[output, above=of h2, opacity=0.4] (y2) {$\hat{y}_2$};
+			
+			% Forward connections (grises)
+			\draw[arrow, opacity=0.2] (x1) -- (h1); \draw[arrow, opacity=0.2] (h1) -- (y1);
+			\draw[arrow, opacity=0.2] (x2) -- (h2); \draw[arrow, opacity=0.2] (h2) -- (y2);
+			\draw[arrow, opacity=0.2] (h1) -- (h2);
+			
+			% Backward connections (BPTT - color naranja/rojo)
+			\draw[backarrow] (y2) -- node[right, orange!80!black] {$\frac{\partial L_2}{\partial \hat{y}_2}$} (h2);
+			\draw[backarrow] (h2) -- node[above, orange!80!black] {$\frac{\partial h_2}{\partial h_1}$} (h1);
+			\draw[backarrow] (y1) -- node[left, orange!80!black] {$\frac{\partial L_1}{\partial \hat{y}_1}$} (h1);
+			
+			\node[operation, right=1.5cm of h2, fill=purple!10, draw=purple, minimum size=0.8cm] (Whh) {$W_{hh}$};
+			\draw[backarrow, purple] (h2) -- node[above] {$\frac{\partial h_2}{\partial W_{hh}}$} (Whh);
+			\draw[backarrow, purple] (h1) to[bend right=30] node[below] {$\frac{\partial h_1}{\partial W_{hh}}$} (Whh);
+		\end{tikzpicture}
+		
+		\vspace{0.4cm}
+		
+	\end{frame}
+	\begin{frame}
+		\begin{block}{Cálculo de Gradientes Acumulados}
+			La regla de la cadena para la pérdida total ($L = L_1 + L_2$) combina la ruta directa y la ruta a través del tiempo:
+			\[ \frac{\partial L_2}{\partial W_{hh}} = \underbrace{\frac{\partial L_2}{\partial \hat{y}_2} \frac{\partial \hat{y}_2}{\partial h_2} \frac{\partial h_2}{\partial W_{hh}}}_{\text{Ruta Directa}} + \underbrace{\frac{\partial L_2}{\partial \hat{y}_2} \frac{\partial \hat{y}_2}{\partial h_2} \left(\frac{\partial h_2}{\partial h_1}\right) \frac{\partial h_1}{\partial W_{hh}}}_{\text{Ruta Temporal (BPTT)}} \]
+			
+			Sustituyendo todos los valores numéricos del ejemplo obtenemos:
+			\begin{itemize}
+				\item \textbf{Gradiente Salida:} $\frac{\partial L}{\partial W_{hy}} = \sum_{t=1}^{2} \frac{\partial L_t}{\partial \hat{y}_t} \frac{\partial \hat{y}_t}{\partial W_{hy}} \approx \mathbf{-0.5360}$
+				\item \textbf{Gradiente Memoria:} $\frac{\partial L}{\partial W_{hh}} = \sum_{t=1}^{2} \frac{\partial L_t}{\partial h_t} \frac{\partial h_t}{\partial W_{hh}} \approx \mathbf{-0.0345}$
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+\end{document}
